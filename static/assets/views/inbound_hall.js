@@ -46,6 +46,17 @@
           this.refreshQueue();
         }
       },
+      loadEsc04: async function () {
+        this.busy = true;
+        const res = await window.MllpApi.ingestEsc04();
+        this.busy = false;
+        if (res.data && res.data.payload_text) {
+          this.payload = res.data.payload_text;
+          this.lastReport = res.data.report;
+          this.$emit("ingested");
+          this.refreshQueue();
+        }
+      },
     },
     template: `
     <section class="panel inbound-hall">
@@ -68,12 +79,20 @@
       <div class="actions">
         <button :disabled="busy" @click="submit">提交入站</button>
         <button class="secondary" :disabled="busy" @click="loadSample">注入样本 ORU</button>
+        <button class="secondary danger-btn" :disabled="busy" @click="loadEsc04">注入 ML-ESC-04（半截转义）</button>
       </div>
       <div v-if="lastReport" class="report-box">
         <h3>最近报告</h3>
-        <p>控制号：{{ lastReport.control_id }}</p>
+        <p>控制号：{{ lastReport.control_id || '（无控制号）' }}</p>
         <p>状态：{{ lastReport.status }}</p>
         <p>问题：{{ $root.fmtIssues(lastReport.issues) }}</p>
+        <div v-if="lastReport.escape_hard_rejected" class="esc-hard-reject">
+          <strong class="danger-line">甲路径硬拒 · 未闭合反斜杠转义</strong>
+          <p class="muted">落地册零增 · 拒收廊不留载荷 · 仅转义错误计数 +1，待上游重发</p>
+          <p class="muted" v-if="lastReport.reject_elapsed_ms !== null">
+            单次拒升耗时：{{ lastReport.reject_elapsed_ms }} ms
+          </p>
+        </div>
       </div>
     </section>
     `,

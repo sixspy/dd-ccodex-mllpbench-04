@@ -64,4 +64,21 @@ CREATE TABLE IF NOT EXISTS queue_stats (
     soft_limit INTEGER NOT NULL DEFAULT 500,
     hard_limit INTEGER NOT NULL DEFAULT 800
 );
+
+CREATE TABLE IF NOT EXISTS escape_error_metrics (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    stall_rejects INTEGER NOT NULL DEFAULT 0,
+    last_reason TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ''
+);
+"""
+
+# 老库（建表语句尚未含 escape_error_metrics 时）补建迁移。
+MIGRATION_SQL = """
+CREATE TABLE IF NOT EXISTS escape_error_metrics (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    stall_rejects INTEGER NOT NULL DEFAULT 0,
+    last_reason TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT ''
+);
 """

@@ -342,3 +342,89 @@ th {
 .mt-2 { margin-top: 1rem; }
 .mb-1 { margin-bottom: 0.5rem; }
 .mb-2 { margin-bottom: 1rem; }
+
+/* mllpbench-04 未闭合反斜杠转义硬拒 */
+button.danger-btn {
+  border-color: var(--danger);
+  color: #ffd6d6;
+}
+
+.pill.danger {
+  background: #4d1f1f;
+  color: #ffc4c4;
+}
+
+.ok-line {
+  color: #8ce0b8;
+}
+
+.danger-line {
+  color: var(--danger);
+}
+
+.esc-hard-reject {
+  margin-top: 0.6rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: rgba(255, 107, 107, 0.08);
+}
+
+.esc-verdict,
+.esc-ledger-banner,
+.esc-metrics-box {
+  margin: 0.75rem 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #101820;
+}
+
+.esc-verdict.verdict-ok,
+.esc-ledger-banner.verdict-ok {
+  border-left: 3px solid var(--accent);
+}
+
+.esc-verdict.verdict-bad,
+.esc-ledger-banner.verdict-bad {
+  border-left: 3px solid var(--danger);
+}
+
+.face-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+
+.face-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.face-list small {
+  margin-left: auto;
+}
+
+.seg-card-live {
+  border-color: var(--accent);
+}
+
+.esc-path-note {
+  margin-top: 0.35rem;
+  line-height: 1.5;
+}
+
+.esc-metrics-box strong {
+  color: var(--warn);
+  font-size: 1.05rem;
+}
+
+code {
+  font-family: ui-monospace, Consolas, monospace;
+  background: #0d1218;
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+}

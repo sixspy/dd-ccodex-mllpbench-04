@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,9 @@ class SqliteStore:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn: sqlite3.Connection | None = None
+        # 单连接允许多线程访问（check_same_thread=False），写操作串行化，
+        # 保证 mllpbench-04 双路并发推送时计数 UPSERT 不丢、不报错。
+        self._write_lock = threading.RLock()
 
     def connect(self) -> sqlite3.Connection:
         if self._conn is None:
@@ -20,9 +24,10 @@ class SqliteStore:
         return self._conn
 
     def execute(self, sql: str, params: tuple[Any, ...] = ()) -> sqlite3.Cursor:
-        cur = self.connect().execute(sql, params)
-        self.connect().commit()
-        return cur
+        with self._write_lock:
+            cur = self.connect().execute(sql, params)
+            self.connect().commit()
+            return cur
 
     def fetchone(self, sql: str, params: tuple[Any, ...] = ()) -> dict | None:
         row = self.connect().execute(sql, params).fetchone()

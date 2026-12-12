@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from mllpbench.framing.mllp_codec import MllpFrameError, unwrap_lenient, wrap_hl7_body
 from mllpbench.framing.stream_scanner import scan_stream
+from mllpbench.hl7.escape_audit import audit_message
 from mllpbench.hl7.scanner import Hl7ScanError, scan_message
 from mllpbench.hl7.validators import (
     validate_ack_code,
@@ -16,10 +17,11 @@ from mllpbench.hl7.validators import (
     validate_version,
 )
 from mllpbench.ledger.book import LandingBook
+from mllpbench.ledger.escape_policy import enforce_hard_reject
 from mllpbench.ledger.status_codes import IN_TRANSIT, LANDED, REJECTED
 from mllpbench.router.engine import RouterEngine
 from mllpbench.settings import QUEUE_HARD_LIMIT, QUEUE_SOFT_LIMIT
-from mllpbench.store.repos import PatientRepo, QueueStatsRepo, RejectRepo, dumps_issues
+from mllpbench.store.repos import EscapeErrorRepo, PatientRepo, QueueStatsRepo, RejectRepo, dumps_issues
 
 
 @dataclass
@@ -31,6 +33,9 @@ class IngestReport:
     issues: list[str] = field(default_factory=list)
     route_profile: str = ""
     next_hop: str = ""
+    # mllpbench-04 甲路径：未闭合转义硬拒印记与单次拒升耗时（性能轴）。
+    escape_hard_rejected: bool = False
+    reject_elapsed_ms: float | None = None
 
 
 class IngestPipeline:
@@ -39,6 +44,7 @@ class IngestPipeline:
         self.book = LandingBook(store)
         self.patients = PatientRepo(store)
         self.rejects = RejectRepo(store)
+        self.escape_metrics = EscapeErrorRepo(store)
         self.queue = QueueStatsRepo(store)
         self.router = RouterEngine()
 
@@ -63,6 +69,19 @@ class IngestPipeline:
             return report
         control_id = msg.control_id()
         report.control_id = control_id
+
+        # mllpbench-04 甲路径闸门：未闭合反斜杠转义字段当场无状态硬拒。
+        # 位于一切校验/路由/落册之前，保证落地册零增、拒收廊不留载荷与原因行，
+        # 仅转义异常台账递增，等上游修复闭合后重发。
+        audit = audit_message(msg)
+        decision04 = enforce_hard_reject(audit, control_id=control_id, metrics=self.escape_metrics)
+        report.reject_elapsed_ms = round(decision04.elapsed_ms, 4)
+        if decision04.rejected:
+            report.issues.extend(decision04.issues)
+            report.status = REJECTED
+            report.escape_hard_rejected = True
+            return report
+
         report.issues.extend(msg.issues)
         report.issues.extend(validate_structure(msg))
         report.issues.extend(validate_version(msg))

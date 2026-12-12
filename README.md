@@ -53,3 +53,23 @@ python scripts/count_loc.py
 ## 切口空桩（段型目录）
 
 共 15 个 slug，见 `ops/plans/50-52_系统存储_畸形字节流_三仓切口规划.md` 中 `51-mllpbench` 表；`wired()` 均为 `false`，供后续功能题埋雷。
+
+## mllpbench-04 · 字段转义半截禁入落地册（ESC/field_escape_stall，已接线）
+
+院内消息样本 `ML-ESC-04`（`fixtures/bytes/ML-ESC-04.mllp`）的 HL7 字段字节流含
+**未闭合反斜杠转义控制符**（PID-5 姓名栏 `张\三`，宽松解析会吞掉后续字段分隔符）。
+
+**路径裁定（定死，不准改口）：甲路径 `hard_reject` 唯一启用；乙路径 `corridor_evidence` 禁用且不实现。**
+
+- 甲路径：未闭合转义帧当场**无状态硬拒** —— 正式落地册零增、拒收廊不存原始载荷
+  （连原因行都不留），仅 `escape_error_metrics` 台账单调递增计数，待上游修复闭合后重发。
+- 乙路径（拒收廊留证原始 MLLP 字节流 → 值班修复派生修订版本帧重过解码 → 新版本落册、
+  坏帧永久冻结）经院内账实评审禁用，仓内无留证表、无修订重放入册口。
+- 判定单点收口于 `backend/mllpbench/hl7/escape_audit.py`，闸门在
+  `IngestPipeline.ingest_text` 一切校验/路由/落册之前；文本与 MLLP 字节两个入口同闸。
+- 三张验收面（转义闭合面 / 消息落地册 / 段型目录栏）统一由
+  `GET /api/escape/verdict` 单点产出口径，任一面假绿即 `all_aligned=false`。
+- 第二目标性能轴：单次拒升耗时写入报告 `reject_elapsed_ms`，预算
+  `MLLPBENCH_ESC_BUDGET_MS`（默认 50 ms），功能轴与性能轴同时达标才算完成。
+- 核验接口：`POST /api/ingest/sample_esc04`、`GET /api/escape/verdict`、
+  `GET /api/escape/metrics`。页面核验序：值班登录 → 入站大厅 → 段型目录 → 拒收廊 → 落地册。

@@ -16,13 +16,15 @@ from mllpbench.hl7.message_builder import build_oru_r01
 from mllpbench.hl7.segment_lexicon import CLINICAL_NOTES, all_segments, lookup_field_help
 from mllpbench.ingest.hex_preview import hex_dump
 from mllpbench.ingest.pipeline import IngestPipeline
+from mllpbench.ingest.samples import ESC_04_SAMPLE_ID, SampleError, load_raw_frame, load_sample_manifest, load_sample_text
 from mllpbench.ledger.archive_reader import ArchiveReader
+from mllpbench.ledger.escape_policy import build_escape_verdict
 from mllpbench.ledger.status_codes import STATUS_LABELS
 from mllpbench.router.narratives import ROUTE_NARRATIVES
 from mllpbench.router.profiles import PROFILES
-from mllpbench.seg_catalog.registry import catalog_summary, list_catalog
+from mllpbench.seg_catalog.registry import catalog_summary, fault_by_slug, list_catalog
 from mllpbench.settings import HOST_PORT, STATIC_DIR
-from mllpbench.store.repos import MessageRepo, PatientRepo, QueueStatsRepo, RejectRepo
+from mllpbench.store.repos import EscapeErrorRepo, MessageRepo, PatientRepo, QueueStatsRepo, RejectRepo
 
 
 class LoginBody(BaseModel):
@@ -70,6 +72,39 @@ def create_app() -> FastAPI:
     @app.get("/api/seg_catalog")
     def seg_catalog(user: dict = Depends(require_user)):
         return {"summary": catalog_summary(), "cuts": list_catalog()}
+
+    @app.get("/api/escape/verdict")
+    def escape_verdict(user: dict = Depends(require_user)):
+        """mllpbench-04 三面对源验收口：转义闭合面/落地册/段型目录栏。"""
+        store = get_store()
+        card = fault_by_slug("field_escape_stall") or {}
+        return {"ok": True, "verdict": build_escape_verdict(store, catalog_wired=bool(card.get("wired")))}
+
+    @app.get("/api/escape/metrics")
+    def escape_metrics(user: dict = Depends(require_user)):
+        store = get_store()
+        return {"ok": True, "metrics": EscapeErrorRepo(store).snapshot()}
+
+    @app.post("/api/ingest/sample_esc04")
+    def ingest_sample_esc04(user: dict = Depends(require_user)):
+        """注入院内样本 ML-ESC-04（未闭合反斜杠转义字段），走甲路径硬拒。"""
+        try:
+            text = load_sample_text(ESC_04_SAMPLE_ID)
+            raw = load_raw_frame(ESC_04_SAMPLE_ID)
+            manifest = load_sample_manifest(ESC_04_SAMPLE_ID)
+        except SampleError as err:
+            return {"ok": False, "error": str(err)}
+        pipe = IngestPipeline(get_store())
+        report = pipe.ingest_text(text, source_facility="LAB")
+        return {
+            "ok": True,
+            "sample_id": ESC_04_SAMPLE_ID,
+            "manifest": manifest,
+            "payload_text": text,
+            "b64": base64.b64encode(raw).decode("ascii"),
+            "hex_preview": hex_dump(raw, max_bytes=256),
+            "report": report.__dict__,
+        }
 
     @app.get("/api/lexicon/segments")
     def lexicon_segments(user: dict = Depends(require_user)):

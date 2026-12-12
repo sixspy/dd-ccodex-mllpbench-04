@@ -2,7 +2,7 @@
   window.LedgerDeckView = {
     props: ["refreshTick"],
     data: function () {
-      return { rows: [], filter: "", loading: false };
+      return { rows: [], filter: "", loading: false, verdict: null };
     },
     watch: {
       refreshTick: function () {
@@ -19,6 +19,10 @@
         this.loading = false;
         if (res.status === 200) {
           this.rows = res.data.rows || [];
+        }
+        const ver = await window.MllpApi.escapeVerdict();
+        if (ver.status === 200) {
+          this.verdict = ver.data.verdict;
         }
       },
       filteredRows: function () {
@@ -40,6 +44,16 @@
         <h2>落地册甲板</h2>
         <input v-model="filter" placeholder="按控制号或消息类型筛选" />
       </header>
+      <div v-if="verdict" class="esc-ledger-banner" :class="verdict.faces.landing_book.green ? 'verdict-ok' : 'verdict-bad'">
+        <strong>mllpbench-04 落地册面：</strong>
+        <span :class="verdict.faces.landing_book.green ? 'ok-line' : 'danger-line'">
+          {{ verdict.faces.landing_book.green ? "真绿" : "假绿" }}
+        </span>
+        <small class="muted">
+          · 未闭合转义污染行 {{ verdict.faces.landing_book.tainted_rows }}（须恒为 0）
+          · 路径 甲路径 {{ verdict.selected_path }}
+        </small>
+      </div>
       <table>
         <thead>
           <tr><th>ID</th><th>控制号</th><th>类型</th><th>状态</th><th>路由</th><th>字节</th></tr>

@@ -40,6 +40,15 @@
     segCatalog: function () {
       return request("/api/seg_catalog");
     },
+    escapeVerdict: function () {
+      return request("/api/escape/verdict");
+    },
+    escapeMetrics: function () {
+      return request("/api/escape/metrics");
+    },
+    ingestEsc04: function () {
+      return request("/api/ingest/sample_esc04", { method: "POST", body: "{}" });
+    },
     messages: function (status) {
       const q = status ? "?status=" + encodeURIComponent(status) : "";
       return request("/api/messages" + q);

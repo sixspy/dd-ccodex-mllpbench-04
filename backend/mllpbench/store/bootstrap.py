@@ -6,13 +6,15 @@ import json
 from pathlib import Path
 
 from mllpbench.security.auth import hash_password
-from mllpbench.store.schema import SCHEMA_SQL
+from mllpbench.store.schema import MIGRATION_SQL, SCHEMA_SQL
 from mllpbench.store.sqlite_store import SqliteStore
 
 
 def apply_schema(store: SqliteStore) -> None:
-    store.connect().executescript(SCHEMA_SQL)
-    store.connect().commit()
+    conn = store.connect()
+    conn.executescript(SCHEMA_SQL)
+    conn.executescript(MIGRATION_SQL)
+    conn.commit()
 
 
 def seed_operators(store: SqliteStore) -> None:

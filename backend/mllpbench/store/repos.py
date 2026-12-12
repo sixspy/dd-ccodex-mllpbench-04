@@ -134,5 +134,32 @@ class RejectRepo:
         )
 
 
+class EscapeErrorRepo:
+    """转义异常台账：单行计数，只单调递增，不存任何原始载荷。"""
+
+    def __init__(self, store: SqliteStore) -> None:
+        self.store = store
+
+    def bump_stall(self, reason: str) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        self.store.execute(
+            """
+            INSERT INTO escape_error_metrics(id, stall_rejects, last_reason, updated_at)
+            VALUES (1, 1, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                stall_rejects = stall_rejects + 1,
+                last_reason = excluded.last_reason,
+                updated_at = excluded.updated_at
+            """,
+            (reason, now),
+        )
+
+    def snapshot(self) -> dict:
+        row = self.store.fetchone("SELECT * FROM escape_error_metrics WHERE id = 1")
+        if row is None:
+            return {"stall_rejects": 0, "last_reason": "", "updated_at": ""}
+        return dict(row)
+
+
 def dumps_issues(issues: list[str]) -> str:
     return json.dumps(issues, ensure_ascii=False)
